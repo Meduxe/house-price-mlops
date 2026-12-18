@@ -57,3 +57,5 @@ reports/*.json
 *.log
 logs/
 
+
+!*.dvc
