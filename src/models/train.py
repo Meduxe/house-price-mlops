@@ -122,7 +122,25 @@ def save_metrics(metrics: dict, output_path: str = "metrics.json") -> None:
 
 # --------- MLflow logging ---------
 
+def log_to_mlflow(model, params: dict, metrics: dict) -> None:
+    """Record this training run in MLflow: parameters, metrics and model."""
+    mlflow.set_tracking_uri("sqlite:///mlflow.db")
+    mlflow.set_experiment(params["model"]["experiment_name"])
 
+    model_name = params["train"]["model"]
+    with mlflow.start_run(run_name=model_name):
+        mlflow.log_param("model", model_name)
+        mlflow.log_param("test_size", params["data"]["test_size"])
+        mlflow.log_param("random_state", params["train"]["random_state"])
+        if model_name == "random_forest":
+            mlflow.log_params(params["train"]["random_forest"])
+        mlflow.log_metrics(metrics)
+        mlflow.sklearn.log_model(
+            model,
+            name="model",
+            skops_trusted_types=["sklearn.tree._tree.Tree"],
+        )
+    logger.info("Logged run to MLflow")
 
 # --------- Pipeline entry point ---------
 def main():
@@ -167,7 +185,7 @@ def main():
     metrics = evaluate_model(model, X_test, y_test)
 
     # --------- Log to MLflow ---------
-
+    log_to_mlflow(model, params, metrics)
     # --------- Save model artifact locally ----------
     # We save a local copy in addition to the MLflow artifact store.
     # DVC will version this file. The inference API loads from this path.
